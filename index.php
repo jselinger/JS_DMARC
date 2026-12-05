@@ -167,7 +167,7 @@ $cards = [
             <div class="table-wrap"><table>
                 <thead><tr><th>Selector</th><th>Signing domain</th><th>Messages</th><th>DKIM pass</th><th>No passing signature</th></tr></thead>
                 <tbody><?php foreach ($selectors as $k): ?>
-                    <tr><td><strong><?= h($k['selector'] === '' ? 'Not reported' : $k['selector']) ?></strong></td><td><?= h($k['dkim_domain']) ?></td><td><?= number_format($k['total']) ?></td><td class="<?= rateClass($k['passed'], $k['total']) ?>"><?= pct($k['passed'], $k['total']) ?></td><td><?= number_format($k['total'] - $k['passed']) ?></td></tr>
+                    <tr><td><?php if ($k['selector'] !== '' && $k['dkim_domain'] !== ''): ?><a href="dkim.php?<?= h(http_build_query(['domain' => $k['dkim_domain'], 'selector' => $k['selector'], 'report_domain' => $domain, 'from' => $from, 'to' => $to])) ?>"><strong><?= h($k['selector']) ?></strong></a><?php else: ?>Not reported<?php endif; ?></td><td><?= h($k['dkim_domain']) ?></td><td><?= number_format($k['total']) ?></td><td class="<?= rateClass($k['passed'], $k['total']) ?>"><?= pct($k['passed'], $k['total']) ?></td><td><?= number_format($k['total'] - $k['passed']) ?></td></tr>
                 <?php endforeach; ?></tbody>
             </table></div>
             <?php if (!$selectors): ?><p>No DKIM signature data in this date range.</p><?php endif; ?>
