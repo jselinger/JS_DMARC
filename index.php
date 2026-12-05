@@ -57,6 +57,13 @@ $summary = rows('SELECT ' . $metrics . $join . $where, $args)[0];
 $groups = rows('SELECT ' . ($domain ? 's.source_ip' : 'r.domain') . ' AS label, ' .
     $metrics . $join . $where . ' GROUP BY label ORDER BY total DESC', $args);
 $reports = $domain ? rows('SELECT r.* FROM DMARC_reports r' . $where . ' ORDER BY begin_at DESC LIMIT 200', $args) : [];
+$selectors = $domain ? rows("SELECT k.selector, k.dkim_domain,
+    SUM(s.message_count) AS total,
+    SUM(CASE WHEN k.passed=1 THEN s.message_count ELSE 0 END) AS passed
+    FROM DMARC_reports r JOIN DMARC_records s ON s.report_id=r.id
+    JOIN (SELECT record_id, selector, dkim_domain, MAX(result='pass') AS passed
+          FROM DMARC_dkim_selectors GROUP BY record_id, selector, dkim_domain) k ON k.record_id=s.id"
+    . $where . ' GROUP BY k.selector, k.dkim_domain ORDER BY total DESC', $args) : [];
 $logs = rows('SELECT * FROM DMARC_logs ORDER BY id DESC LIMIT 20');
 $total = $summary['total'];
 $failed = $total - $summary['passed'];
@@ -154,6 +161,17 @@ $cards = [
         <?php if (!$groups): ?><p>No reports in this date range.</p><?php endif; ?>
     </section>
     <?php if ($domain): ?>
+        <section class="panel">
+            <h2>DKIM Selectors</h2>
+            <p class="muted">Signature authentication results, not DMARC alignment. Messages may appear under multiple selectors. Missing selectors are shown as Not reported.</p>
+            <div class="table-wrap"><table>
+                <thead><tr><th>Selector</th><th>Signing domain</th><th>Messages</th><th>DKIM pass</th><th>No passing signature</th></tr></thead>
+                <tbody><?php foreach ($selectors as $k): ?>
+                    <tr><td><strong><?= h($k['selector'] === '' ? 'Not reported' : $k['selector']) ?></strong></td><td><?= h($k['dkim_domain']) ?></td><td><?= number_format($k['total']) ?></td><td class="<?= rateClass($k['passed'], $k['total']) ?>"><?= pct($k['passed'], $k['total']) ?></td><td><?= number_format($k['total'] - $k['passed']) ?></td></tr>
+                <?php endforeach; ?></tbody>
+            </table></div>
+            <?php if (!$selectors): ?><p>No DKIM signature data in this date range.</p><?php endif; ?>
+        </section>
         <section class="panel">
             <h2>Received reports</h2><p class="muted">Latest 200 reports for this domain.</p>
             <div class="table-wrap"><table>

@@ -11,6 +11,7 @@ if (PHP_SAPI !== 'cli') {
     unset($webConfig, $expected, $provided);
 }
 require __DIR__.'/common.php';
+require __DIR__.'/selectors.php';
 function attachments($mail,int $uid,$part,string $number=''):Generator {
  if(!empty($part->parts)){foreach($part->parts as $i=>$child)yield from attachments($mail,$uid,$child,$number===''?(string)($i+1):$number.'.'.($i+1));return;}
  $name = '';
@@ -53,7 +54,9 @@ function importReport(string $raw):void {
  $q=$db->prepare('SELECT id FROM DMARC_reports WHERE fingerprint=?');$q->execute([$key]);if($q->fetch())return;
  $db->prepare('INSERT INTO DMARC_reports(domain,reporter,report_id,fingerprint,begin_at,end_at,policy,metadata) VALUES (?,?,?,?,?,?,?,?)')->execute([$domain,$org,$rid,$key,gmdate('Y-m-d H:i:s',(int)$begin),gmdate('Y-m-d H:i:s',(int)$end),json_encode($p,JSON_THROW_ON_ERROR),json_encode($m,JSON_THROW_ON_ERROR)]);
  $id=$db->lastInsertId();$q=$db->prepare('INSERT INTO DMARC_records(report_id,source_ip,message_count,disposition,dkim,spf,header_from,details) VALUES (?,?,?,?,?,?,?,?)');
- foreach($x->record as $r){$ip=(string)$r->row->source_ip;$count=(string)$r->row->count;$e=$r->row->policy_evaluated;if(!filter_var($ip,FILTER_VALIDATE_IP)||!ctype_digit($count)||!in_array((string)$e->dkim,['pass','fail'],true)||!in_array((string)$e->spf,['pass','fail'],true))throw new RuntimeException('Invalid record');$q->execute([$id,$ip,$count,(string)$e->disposition,(string)$e->dkim,(string)$e->spf,(string)$r->identifiers->header_from,json_encode($r,JSON_THROW_ON_ERROR)]);}
+ foreach($x->record as $r){$ip=(string)$r->row->source_ip;$count=(string)$r->row->count;$e=$r->row->policy_evaluated;if(!filter_var($ip,FILTER_VALIDATE_IP)||!ctype_digit($count)||!in_array((string)$e->dkim,['pass','fail'],true)||!in_array((string)$e->spf,['pass','fail'],true))throw new RuntimeException('Invalid record');$q->execute([$id,$ip,$count,(string)$e->disposition,(string)$e->dkim,(string)$e->spf,(string)$r->identifiers->header_from,json_encode($r,JSON_THROW_ON_ERROR)]);
+ saveSelectors($db, $db->lastInsertId(), json_decode(json_encode($r, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
+ }
 }
 $lock=$db->query("SELECT GET_LOCK('DMARC_import',0)")->fetchColumn();if(!$lock)exit("Already running\n");
 $mail=null;
