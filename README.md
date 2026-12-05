@@ -6,19 +6,22 @@ DMARC TRACKER — Installation and Operations
 
 1. OVERVIEW
 ===========
+
 PHP/MySQL application for collecting aggregate DMARC (RUA) reports from
 one IMAP mailbox and displaying reports for multiple domains. Domains are
 automatically discovered from the published policy domain in each XML report.
 All domains share one dashboard login; this is not a multi-tenant application.
 
-2. REQUIREMENTS
+3. REQUIREMENTS
 ===============
+
 PHP 8.1+ with PDO MySQL, IMAP (PECL on PHP 8.4+), SimpleXML, ZIP and zlib.
 MySQL 5.7+ or compatible MariaDB. HTTPS for web access, valid TLS certificate
 for IMAP, and a writable PHP temporary directory for ZIP processing.
 
-3. FILES
+5. FILES
 ========
+
 config.php  - Database, IMAP, web login and cron settings
 common.php  - Shared database connection and logging
 index.php   - Dashboard and individual domain reports
@@ -33,6 +36,7 @@ No schema migration is required for these updates.
 
 4. INSTALLATION
 ===============
+
 Create a MySQL database and user, then import schema.sql for a new installation.
 Tables: DMARC_reports, DMARC_records, DMARC_logs.
 Do not reinitialize an existing database just to update the PHP files.
@@ -46,6 +50,7 @@ source files, .php.txt files or project ZIP archives in the public directory.
 
 5. CONFIG.PHP EXAMPLE
 =====================
+
 <?php
 return [
     'db' => [
@@ -78,6 +83,7 @@ The cron token is a top-level setting, not inside the imap or web arrays.
 
 6. RUNNING CRON
 ===============
+
 Command line (no token required):
     php /path/to/dmarc/cron.php
 
@@ -101,6 +107,7 @@ interrupt large batches; CLI cron is preferable for large backlogs.
 
 7. PROCESSING BEHAVIOR
 ======================
+
 The processor obtains a MySQL lock to prevent overlapping runs, opens IMAP,
 reads messages sequentially, extracts ZIP/GZIP/XML attachments and imports
 all reports in each message in a database transaction. After committing, it
@@ -113,6 +120,7 @@ IMAP expunge can also remove other messages already marked Deleted.
 
 8. MULTIPLE DOMAINS AND DNS
 ==========================
+
 Send aggregate reports for all monitored domains to the same mailbox.
 Example TXT record at _dmarc.company1.com:
     v=DMARC1; p=none; rua=mailto:dmarc@example.com
@@ -126,6 +134,7 @@ receivers generating them; adding DNS records does not produce instant data.
 
 9. DASHBOARD
 ============
+
 Open /dmarc/index.php and use the configured web login.
 The default date range is the last 30 days through today (UTC). Select a domain
 for sending IP statistics and report details. Date filters include whole report
