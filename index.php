@@ -137,8 +137,10 @@ $cards = [
         <?php foreach ($cards as [$label, $value, $description, $class]): ?>
             <div class="metric">
                 <span><?= h($label) ?></span>
-                <strong class="<?= h($class) ?>"><?= h($value) ?></strong>
-                <small><?= h($description) ?></small>
+                <strong class="<?= h($class) ?>"><?php if ($label === 'DMARC fail' && $failed): ?><a class="bad" href="failed.php?<?= h(http_build_query(['domain'=>$domain,'from'=>$from,'to'=>$to])) ?>"><?= h($value) ?></a><?php else: ?><?= h($value) ?><?php endif; ?></strong>
+                <small><?php if ($label === 'DMARC fail' && $failed): ?>
+                    <a href="failed.php?<?= h(http_build_query(['domain'=>$domain,'from'=>$from,'to'=>$to])) ?>"><?= h($description) ?></a>
+                <?php else: ?><?= h($description) ?><?php endif; ?></small>
             </div>
         <?php endforeach; ?>
     </div>
@@ -159,7 +161,7 @@ $cards = [
                         <?php endif; ?>
                         <td class="num"><?= number_format($g['total']) ?></td>
                         <td class="<?= rateClass($g['passed'], $g['total']) ?>"><strong><?= pct($g['passed'], $g['total']) ?></strong><?php if ($g['total']): ?><div class="bar" aria-hidden="true"><span style="width:<?= (float)(100 * $g['passed'] / $g['total']) ?>%"></span></div><?php endif; ?></td>
-                        <td class="num <?= $g['total'] > $g['passed'] ? 'bad' : '' ?>"><?= number_format($g['total'] - $g['passed']) ?></td>
+                        <td class="num <?= $g['total'] > $g['passed'] ? 'bad' : '' ?>"><?php if ($g['total'] > $g['passed']): ?><a class="bad" href="failed.php?<?= h(http_build_query(['domain'=>$domain ?: $g['label'],'from'=>$from,'to'=>$to] + ($domain ? ['ip'=>$g['label']] : []))) ?>"><?= number_format($g['total'] - $g['passed']) ?></a><?php else: ?>0<?php endif; ?></td>
                         <td class="num"><?= pct($g['spf'], $g['total']) ?></td>
                         <td class="num"><?= pct($g['dkim'], $g['total']) ?></td>
                     </tr>
