@@ -24,6 +24,7 @@ $logs = $db->query('SELECT * FROM DMARC_logs ORDER BY id DESC LIMIT 200')->fetch
 ?>
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/x-icon" href="/dmarc/favicon.ico">
 <title>Processing logs | DMARC Tracker</title>
     <style>
         * { box-sizing: border-box; }
