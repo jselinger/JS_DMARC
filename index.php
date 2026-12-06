@@ -56,6 +56,11 @@ $join = ' FROM DMARC_reports r JOIN DMARC_records s ON s.report_id = r.id';
 $summary = rows('SELECT ' . $metrics . $join . $where, $args)[0];
 $groups = rows('SELECT ' . ($domain ? 's.source_ip' : 'r.domain') . ' AS label, ' .
     $metrics . $join . $where . ' GROUP BY label ORDER BY total DESC', $args);
+if ($domain) {
+    $cache = rows('SELECT c.source_ip, c.org, c.status FROM DMARC_ip_cache c
+        JOIN (SELECT DISTINCT s.source_ip' . $join . $where . ') ips ON ips.source_ip=c.source_ip', $args);
+    $organizations = array_column($cache, null, 'source_ip');
+}
 $reports = $domain ? rows('SELECT r.* FROM DMARC_reports r' . $where . ' ORDER BY begin_at DESC LIMIT 200', $args) : [];
 $selectors = $domain ? rows("SELECT k.selector, k.dkim_domain,
     SUM(s.message_count) AS total,
@@ -64,7 +69,6 @@ $selectors = $domain ? rows("SELECT k.selector, k.dkim_domain,
     JOIN (SELECT record_id, selector, dkim_domain, MAX(result='pass') AS passed
           FROM DMARC_dkim_selectors GROUP BY record_id, selector, dkim_domain) k ON k.record_id=s.id"
     . $where . ' GROUP BY k.selector, k.dkim_domain ORDER BY total DESC', $args) : [];
-$logs = rows('SELECT * FROM DMARC_logs ORDER BY id DESC LIMIT 20');
 $total = $summary['total'];
 $failed = $total - $summary['passed'];
 $allUrl = '?' . http_build_query(['from' => $from, 'to' => $to]);
@@ -117,7 +121,7 @@ $cards = [
     </style>
 </head>
 <body>
-<header><a href="<?= h($allUrl) ?>">DMARC Tracker</a> / <?= h($domain ?: 'All domains') ?></header>
+<header><a href="<?= h($allUrl) ?>">DMARC Tracker</a> / <?= h($domain ?: 'All domains') ?> | <a href="logs.php?<?= h(http_build_query(['domain' => $domain, 'from' => $from, 'to' => $to])) ?>">Processing logs</a></header>
 <main>
     <?php if ($domain): ?><p><a href="<?= h($allUrl) ?>">&larr; All domains</a></p><?php endif; ?>
     <h1><?= h($domain ?: 'Domain overview') ?></h1>
@@ -143,11 +147,15 @@ $cards = [
         <p class="muted"><?= count($groups) ?> <?= $domain ? 'sending IP addresses' : 'domains' ?> in this date range. <?= $domain ? '' : 'Select a domain to view its detailed report.' ?></p>
         <div class="table-wrap">
             <table>
-                <thead><tr><th><?= $domain ? 'Source IP' : 'Domain' ?></th><th class="num">Messages</th><th>DMARC pass</th><th class="num">Failed</th><th class="num">SPF aligned</th><th class="num">DKIM aligned</th></tr></thead>
+                <thead><tr><th><?= $domain ? 'Source IP' : 'Domain' ?></th><?php if ($domain): ?><th>Organization</th><?php endif; ?><th class="num">Messages</th><th>DMARC pass</th><th class="num">Failed</th><th class="num">SPF aligned</th><th class="num">DKIM aligned</th></tr></thead>
                 <tbody>
                 <?php foreach ($groups as $g): ?>
                     <tr>
-                        <td><?php if (!$domain): ?><a href="?<?= h(http_build_query(['domain' => $g['label'], 'from' => $from, 'to' => $to])) ?>"><?= h($g['label']) ?></a><?php else: ?><?= h($g['label']) ?><?php endif; ?></td>
+                        <td><?php if (!$domain): ?><a href="?<?= h(http_build_query(['domain' => $g['label'], 'from' => $from, 'to' => $to])) ?>"><?= h($g['label']) ?></a><?php else: ?><a href="ip.php?<?= h(http_build_query(['ip' => $g['label'], 'domain' => $domain, 'from' => $from, 'to' => $to])) ?>"><?= h($g['label']) ?></a><?php endif; ?></td>
+                        <?php if ($domain): ?>
+                            <?php $cached = $organizations[$g['label']] ?? null; ?>
+                            <td><?= h(!$cached ? 'Pending lookup' : ($cached['status'] !== 'success' ? 'Unavailable' : ($cached['org'] ?: 'Not reported'))) ?></td>
+                        <?php endif; ?>
                         <td class="num"><?= number_format($g['total']) ?></td>
                         <td class="<?= rateClass($g['passed'], $g['total']) ?>"><strong><?= pct($g['passed'], $g['total']) ?></strong><?php if ($g['total']): ?><div class="bar" aria-hidden="true"><span style="width:<?= (float)(100 * $g['passed'] / $g['total']) ?>%"></span></div><?php endif; ?></td>
                         <td class="num <?= $g['total'] > $g['passed'] ? 'bad' : '' ?>"><?= number_format($g['total'] - $g['passed']) ?></td>
@@ -183,13 +191,6 @@ $cards = [
             <?php if (!$reports): ?><p>No reports in this date range.</p><?php endif; ?>
         </section>
     <?php endif; ?>
-    <section class="panel">
-        <h2>Recent processing logs</h2><p class="muted">Latest 20 processing events across all domains.</p>
-        <?php foreach ($logs as $l): ?>
-            <div class="log"><small><?= h($l['created_at']) ?></small><strong><?= h($l['status']) ?></strong><span><?= h($l['message']) ?></span></div>
-        <?php endforeach; ?>
-        <?php if (!$logs): ?><p>No processing events yet.</p><?php endif; ?>
-    </section>
 </main>
 </body>
 </html>
